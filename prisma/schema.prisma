@@ -1,0 +1,692 @@
+// PLS SMART COMMERCIAL CONTROL - relational schema
+// PARSHWANATH LIFE SCIENCE
+//
+// Design rules:
+//  * Nothing commercial is ever hard-deleted: documents are revised (new
+//    DocumentVersion), extracted values are corrected (new ExtractedField row
+//    that supersedes the old one), approvals are invalidated (not removed).
+//  * Every ingestion path is idempotent: files are de-duplicated by SHA-256,
+//    emails by (account, provider message id) and by RFC822 Message-ID.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Identity, roles and permissions
+// ---------------------------------------------------------------------------
+
+enum RoleCode {
+  SUPER_ADMIN
+  ADMIN
+  VERIFIER
+  EMPLOYEE
+  VIEWER
+}
+
+model Role {
+  code        RoleCode @id
+  name        String
+  description String
+  users       User[]
+}
+
+model User {
+  id                String     @id @default(cuid())
+  email             String     @unique
+  name              String
+  passwordHash      String
+  roleCode          RoleCode
+  role              Role       @relation(fields: [roleCode], references: [code])
+  isActive          Boolean    @default(true)
+  mustResetPassword Boolean    @default(false)
+  failedLogins      Int        @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  sessions          Session[]
+  permissions       UserPermission[]
+  verifierSlot      VerifierSlot?
+  approvals         ApprovalRecord[]       @relation("ApprovalUser")
+  notifications     Notification[]
+  notificationPrefs NotificationPreference[]
+  auditLogs         AuditLog[]
+  assignedTxns      Transaction[]          @relation("TxnAssignee")
+  createdTxns       Transaction[]          @relation("TxnCreator")
+  uploadedVersions  DocumentVersion[]      @relation("VersionUploader")
+  fieldCorrections  ExtractedField[]       @relation("FieldCorrector")
+  resolvedIssues    Discrepancy[]          @relation("DiscrepancyResolver")
+  approvedTolerances ToleranceRule[]       @relation("ToleranceApprover")
+
+  @@index([roleCode, isActive])
+}
+
+/// Per-user permission override on top of the role's default permission set.
+model UserPermission {
+  id         String  @id @default(cuid())
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission String
+  granted    Boolean
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, permission])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  revokedAt  DateTime?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// The three designated verification positions (1 = First Check,
+/// 2 = Second Check, 3 = Final Check). Administrator controlled.
+model VerifierSlot {
+  position  Int      @id
+  label     String
+  userId    String?  @unique
+  user      User?    @relation(fields: [userId], references: [id])
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Master data
+// ---------------------------------------------------------------------------
+
+model Customer {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  name            String
+  gstNumber       String?
+  billingAddress  String?
+  deliveryAddress String?
+  contactPerson   String?
+  contactEmail    String?
+  contactPhone    String?
+  /// Sender e-mail domains used to recognise the customer in incoming mail.
+  emailDomains    String[]
+  aliases         String[]
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  transactions    Transaction[]
+
+  @@index([name])
+}
+
+model Product {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  name          String
+  grade         String?
+  casNumber     String?
+  defaultUnit   String?
+  synonyms      String[]
+  specification String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([name])
+  @@index([casNumber])
+}
+
+/// Generic configurable lists: units, grades, payment-term vocab, etc.
+model MasterData {
+  id        String   @id @default(cuid())
+  category  String
+  code      String
+  label     String
+  value     Json?
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+
+  @@unique([category, code])
+}
+
+/// Configurable document types (RFQ, QUOTATION, PO, SO, CO, AMENDMENT, ...).
+model DocumentType {
+  code          String     @id
+  label         String
+  /// Workflow stage: 1 RFQ, 2 Quotation, 3 PO, 4 SO. Confirmations /
+  /// amendments attach to the stage they amend.
+  stage         Int
+  /// Document type this type is reconciled against (its "basis").
+  basisTypeCode String?
+  isPrimary     Boolean    @default(false)
+  isActive      Boolean    @default(true)
+  documents     Document[]
+}
+
+/// Numerical tolerance. Default is EXACT matching: a tolerance only applies
+/// when an administrator explicitly creates and approves it.
+model ToleranceRule {
+  id           String    @id @default(cuid())
+  parameter    String
+  kind         ToleranceKind
+  value        Decimal   @db.Decimal(18, 6)
+  customerId   String?
+  reason       String
+  isActive     Boolean   @default(true)
+  approvedById String
+  approvedBy   User      @relation("ToleranceApprover", fields: [approvedById], references: [id])
+  approvedAt   DateTime  @default(now())
+
+  @@index([parameter, isActive])
+}
+
+enum ToleranceKind {
+  ABSOLUTE
+  PERCENT
+}
+
+// ---------------------------------------------------------------------------
+// Transactions and documents
+// ---------------------------------------------------------------------------
+
+enum TransactionStatus {
+  RFQ_RECEIVED
+  QUOTATION_IN_PREPARATION
+  QUOTATION_SENT
+  PO_RECEIVED
+  SO_IN_PREPARATION
+  UNDER_VERIFICATION
+  FINAL_APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model Transaction {
+  id              String            @id @default(cuid())
+  txnNumber       String            @unique
+  title           String
+  customerId      String?
+  customer        Customer?         @relation(fields: [customerId], references: [id])
+  status          TransactionStatus @default(RFQ_RECEIVED)
+  assignedToId    String?
+  assignedTo      User?             @relation("TxnAssignee", fields: [assignedToId], references: [id])
+  createdById     String?
+  createdBy       User?             @relation("TxnCreator", fields: [createdById], references: [id])
+  dueDate         DateTime?
+  finalApprovedAt DateTime?
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  documents       Document[]
+  reconRuns       ReconciliationRun[]
+  approvals       ApprovalRecord[]
+  emailMessages   EmailMessage[]
+
+  @@index([status])
+  @@index([customerId])
+  @@index([createdAt])
+}
+
+/// A logical commercial document (e.g. "Quotation Q-001"). Its content lives
+/// in DocumentVersion rows; revisions never overwrite earlier versions.
+model Document {
+  id            String       @id @default(cuid())
+  transactionId String
+  transaction   Transaction  @relation(fields: [transactionId], references: [id])
+  typeCode      String
+  type          DocumentType @relation(fields: [typeCode], references: [code])
+  docNumber     String?
+  createdAt     DateTime     @default(now())
+
+  versions      DocumentVersion[]
+
+  @@index([transactionId, typeCode])
+}
+
+enum DocumentSource {
+  UPLOAD
+  EMAIL_ATTACHMENT
+  EMAIL_BODY
+  MANUAL_ENTRY
+}
+
+enum ExtractionStatus {
+  PENDING
+  TEXT_EXTRACTED
+  AI_PROCESSING
+  EXTRACTED
+  NEEDS_REVIEW
+  VERIFIED
+  FAILED
+  NOT_CONFIGURED
+}
+
+model DocumentVersion {
+  id               String           @id @default(cuid())
+  documentId       String
+  document         Document         @relation(fields: [documentId], references: [id])
+  revisionNo       Int
+  revisionLabel    String
+  source           DocumentSource
+  fileName         String?
+  mimeType         String?
+  fileSize         Int?
+  storageKey       String?
+  sha256           String?
+  /// Text extracted from the file by deterministic parsers (pdf/xlsx/docx),
+  /// or the manually entered / email-body text.
+  rawText          String?
+  pageCount        Int?
+  extractionStatus ExtractionStatus @default(PENDING)
+  extractionError  String?
+  /// The version of the counter-party document this version responds to
+  /// (Quotation -> RFQ version, PO -> Quotation version, SO -> PO version).
+  /// Never auto-assumed to be the latest; set by reference match or by a user.
+  basisVersionId   String?
+  basisVersion     DocumentVersion? @relation("VersionBasis", fields: [basisVersionId], references: [id])
+  dependents       DocumentVersion[] @relation("VersionBasis")
+  basisSetBy       String?
+  /// True when this quotation revision is the one the customer accepted.
+  isAccepted       Boolean          @default(false)
+  emailMessageId   String?
+  emailMessage     EmailMessage?    @relation(fields: [emailMessageId], references: [id])
+  uploadedById     String?
+  uploadedBy       User?            @relation("VersionUploader", fields: [uploadedById], references: [id])
+  changeSummary    Json?
+  createdAt        DateTime         @default(now())
+
+  fields           ExtractedField[]
+  lineItems        LineItem[]
+  extractionRuns   ExtractionRun[]
+  attachments      EmailAttachment[]
+
+  @@unique([documentId, revisionNo])
+  @@index([sha256])
+  @@index([extractionStatus])
+}
+
+/// One AI (or parser) extraction attempt. The raw model output is retained
+/// verbatim so the original extraction can always be audited.
+model ExtractionRun {
+  id          String          @id @default(cuid())
+  versionId   String
+  version     DocumentVersion @relation(fields: [versionId], references: [id])
+  provider    String
+  model       String?
+  status      String
+  rawOutput   Json?
+  error       String?
+  inputTokens Int?
+  outputTokens Int?
+  startedAt   DateTime        @default(now())
+  finishedAt  DateTime?
+
+  @@index([versionId])
+}
+
+enum FieldOrigin {
+  AI
+  PARSER
+  MANUAL
+  CORRECTION
+}
+
+/// An extracted value with full provenance. Corrections create a new row and
+/// set supersededById on the old one; history is never lost.
+model ExtractedField {
+  id             String          @id @default(cuid())
+  versionId      String
+  version        DocumentVersion @relation(fields: [versionId], references: [id])
+  /// null = document header field, otherwise 1-based line item number.
+  lineNo         Int?
+  section        String
+  fieldKey       String
+  valueText      String?
+  valueNumber    Decimal?        @db.Decimal(20, 6)
+  unit           String?
+  currency       String?
+  isMissing      Boolean         @default(false)
+  originalText   String?
+  pageNumber     Int?
+  sourceLocation String?
+  confidence     Float?
+  needsReview    Boolean         @default(false)
+  origin         FieldOrigin
+  extractionRunId String?
+  supersededById String?         @unique
+  supersededBy   ExtractedField? @relation("FieldHistory", fields: [supersededById], references: [id])
+  supersedes     ExtractedField? @relation("FieldHistory")
+  correctedById  String?
+  correctedBy    User?           @relation("FieldCorrector", fields: [correctedById], references: [id])
+  correctionNote String?
+  createdAt      DateTime        @default(now())
+
+  @@index([versionId, fieldKey])
+  @@index([versionId, lineNo])
+}
+
+/// Materialised current line items of a version (rebuilt from the current,
+/// non-superseded ExtractedField rows).
+model LineItem {
+  id              String          @id @default(cuid())
+  versionId       String
+  version         DocumentVersion @relation(fields: [versionId], references: [id])
+  lineNo          Int
+  productName     String?
+  description     String?
+  grade           String?
+  casNumber       String?
+  quantity        Decimal?        @db.Decimal(20, 6)
+  unit            String?
+  rate            Decimal?        @db.Decimal(20, 6)
+  rateUnit        String?
+  currency        String?
+  amount          Decimal?        @db.Decimal(20, 6)
+  packing         String?
+  packageCount    Decimal?        @db.Decimal(20, 6)
+  packageType     String?
+  data            Json?
+
+  @@unique([versionId, lineNo])
+}
+
+// ---------------------------------------------------------------------------
+// Email integration
+// ---------------------------------------------------------------------------
+
+enum EmailProvider {
+  GMAIL
+  YAHOO
+}
+
+enum EmailAccountStatus {
+  NOT_CONFIGURED
+  PENDING_AUTHORISATION
+  CONNECTED
+  ERROR
+  DISCONNECTED
+}
+
+model EmailAccount {
+  id              String             @id @default(cuid())
+  provider        EmailProvider
+  emailAddress    String
+  status          EmailAccountStatus @default(PENDING_AUTHORISATION)
+  /// AES-256-GCM encrypted OAuth token bundle. Never a password.
+  encryptedTokens String?
+  syncCursor      String?
+  lastSyncAt      DateTime?
+  lastError       String?
+  connectedById   String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  messages        EmailMessage[]
+
+  @@unique([provider, emailAddress])
+}
+
+enum EmailClassification {
+  RFQ
+  QUOTATION
+  REVISED_QUOTATION
+  PURCHASE_ORDER
+  REVISED_PURCHASE_ORDER
+  SALES_ORDER
+  ORDER_CONFIRMATION
+  AMENDMENT
+  OTHER_CORRESPONDENCE
+  UNCLASSIFIED
+}
+
+enum EmailProcessingStatus {
+  RECEIVED
+  AWAITING_CLASSIFICATION
+  AWAITING_REVIEW
+  MATCHED
+  UNMATCHED
+  IGNORED
+  DUPLICATE
+  FAILED
+}
+
+model EmailMessage {
+  id                 String                @id @default(cuid())
+  accountId          String
+  account            EmailAccount          @relation(fields: [accountId], references: [id])
+  providerMessageId  String
+  rfc822MessageId    String?
+  threadId           String?
+  inReplyTo          String?
+  fromAddress        String
+  fromName           String?
+  toAddresses        String[]
+  subject            String?
+  receivedAt         DateTime
+  bodyText           String?
+  contentHash        String
+  classification     EmailClassification   @default(UNCLASSIFIED)
+  classificationConfidence Float?
+  classificationReason String?
+  status             EmailProcessingStatus @default(RECEIVED)
+  processingError    String?
+  transactionId      String?
+  transaction        Transaction?          @relation(fields: [transactionId], references: [id])
+  duplicateOfId      String?
+  createdAt          DateTime              @default(now())
+
+  attachments        EmailAttachment[]
+  versions           DocumentVersion[]
+
+  @@unique([accountId, providerMessageId])
+  @@index([rfc822MessageId])
+  @@index([contentHash])
+  @@index([status])
+  @@index([threadId])
+}
+
+model EmailAttachment {
+  id                String           @id @default(cuid())
+  messageId         String
+  message           EmailMessage     @relation(fields: [messageId], references: [id])
+  fileName          String
+  mimeType          String
+  fileSize          Int
+  sha256            String
+  storageKey        String
+  documentVersionId String?
+  documentVersion   DocumentVersion? @relation(fields: [documentVersionId], references: [id])
+  createdAt         DateTime         @default(now())
+
+  @@unique([messageId, sha256])
+  @@index([sha256])
+}
+
+// ---------------------------------------------------------------------------
+// Reconciliation
+// ---------------------------------------------------------------------------
+
+enum ReconStage {
+  RFQ_VS_QUOTATION
+  QUOTATION_VS_PO
+  PO_VS_SO
+  REVISION_DIFF
+}
+
+enum ReconStatus {
+  MATCH
+  MISMATCH
+  CRITICAL_MISMATCH
+  MISSING_INFORMATION
+  ADDITIONAL_CONDITION
+  SEMANTICALLY_EQUIVALENT
+  NEEDS_HUMAN_REVIEW
+  NOT_APPLICABLE
+}
+
+enum RiskLevel {
+  NONE
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model ReconciliationRun {
+  id              String       @id @default(cuid())
+  transactionId   String
+  transaction     Transaction  @relation(fields: [transactionId], references: [id])
+  stage           ReconStage
+  leftVersionId   String
+  rightVersionId  String
+  engineVersion   String
+  isCurrent       Boolean      @default(true)
+  staleReason     String?
+  summary         Json
+  createdById     String?
+  createdAt       DateTime     @default(now())
+
+  results         ReconciliationResult[]
+
+  @@index([transactionId, stage, isCurrent])
+}
+
+model ReconciliationResult {
+  id              String      @id @default(cuid())
+  runId           String
+  run             ReconciliationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  parameter       String
+  parameterLabel  String
+  section         String
+  lineNo          Int?
+  leftValue       String?
+  rightValue      String?
+  status          ReconStatus
+  difference      String?
+  financialImpact Decimal?    @db.Decimal(20, 2)
+  impactCurrency  String?
+  risk            RiskLevel
+  leftSource      String?
+  rightSource     String?
+  suggestedAction String?
+  explanation     String?
+  method          String
+  createdAt       DateTime    @default(now())
+
+  discrepancy     Discrepancy?
+
+  @@index([runId, status])
+}
+
+enum DiscrepancyStatus {
+  OPEN
+  RESOLVED_BY_REVISION
+  EXCEPTION_ACCEPTED
+  CONFIRMED_EQUIVALENT
+}
+
+/// Every non-MATCH result becomes a discrepancy that a human must resolve.
+/// AI can never close one.
+model Discrepancy {
+  id           String               @id @default(cuid())
+  resultId     String               @unique
+  result       ReconciliationResult @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  status       DiscrepancyStatus    @default(OPEN)
+  resolvedById String?
+  resolvedBy   User?                @relation("DiscrepancyResolver", fields: [resolvedById], references: [id])
+  resolvedAt   DateTime?
+  resolutionNote String?
+}
+
+// ---------------------------------------------------------------------------
+// Verification / approval
+// ---------------------------------------------------------------------------
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+}
+
+model ApprovalRecord {
+  id            String           @id @default(cuid())
+  transactionId String
+  transaction   Transaction      @relation(fields: [transactionId], references: [id])
+  position      Int
+  userId        String
+  user          User             @relation("ApprovalUser", fields: [userId], references: [id])
+  verifierName  String
+  decision      ApprovalDecision
+  comments      String?
+  /// Exact document versions + reconciliation runs that were reviewed.
+  snapshot      Json
+  snapshotHash  String
+  decidedAt     DateTime         @default(now())
+  ipAddress     String?
+  invalidatedAt DateTime?
+  invalidatedReason String?
+
+  @@index([transactionId, position])
+}
+
+// ---------------------------------------------------------------------------
+// Audit and notifications
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@index([actorId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+model NotificationPreference {
+  id      String  @id @default(cuid())
+  userId  String
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type    String
+  inApp   Boolean @default(true)
+
+  @@unique([userId, type])
+}
+
+/// Monotonic counters for human-readable numbers (PLS-TXN-2026-00001).
+model Counter {
+  key   String @id
+  value Int
+}

@@ -25,3 +25,11 @@ export const REDIRECT = {
   GMAIL: () => `${baseUrl()}/api/email/oauth/gmail/callback`,
   YAHOO: () => `${baseUrl()}/api/email/oauth/yahoo/callback`,
 };
+
+/** When ALLOWED_MAILBOXES is set, only those addresses may be connected. */
+export function assertMailboxAllowed(email: string) {
+  const allowed = (process.env.ALLOWED_MAILBOXES ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (allowed.length && !allowed.includes(email.toLowerCase())) {
+    throw new Error(`Mailbox ${email} is not in the allowed list (ALLOWED_MAILBOXES). Sign in with an authorised company mailbox.`);
+  }
+}

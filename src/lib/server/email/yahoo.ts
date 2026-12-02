@@ -3,7 +3,7 @@ import { ImapFlow } from "imapflow";
 import { db } from "../db";
 import { audit } from "../audit";
 import { ingestRawEmail } from "./ingest";
-import { openTokens, REDIRECT, sealTokens, type TokenBundle } from "./oauth";
+import { assertMailboxAllowed, openTokens, REDIRECT, sealTokens, type TokenBundle } from "./oauth";
 
 const AUTH_URL = "https://api.login.yahoo.com/oauth2/request_auth";
 const TOKEN_URL = "https://api.login.yahoo.com/oauth2/get_token";
@@ -38,6 +38,7 @@ export async function yahooCompleteOAuth(code: string, actorId: string) {
   const info = await fetch(USERINFO_URL, { headers: { Authorization: `Bearer ${tokens.access_token}` } }).then((r) => r.json() as Promise<{ email?: string }>);
   if (!info.email) throw new Error("Yahoo did not return the account e-mail address (email scope required).");
   const email = info.email.toLowerCase();
+  assertMailboxAllowed(email);
   const acct = await db.emailAccount.upsert({
     where: { provider_emailAddress: { provider: "YAHOO", emailAddress: email } },
     create: { provider: "YAHOO", emailAddress: email, status: "CONNECTED", encryptedTokens: sealTokens(tokens), connectedById: actorId },

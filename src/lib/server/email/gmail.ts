@@ -4,7 +4,7 @@ import { gmail as gmailApi } from "@googleapis/gmail";
 import { db } from "../db";
 import { audit } from "../audit";
 import { ingestRawEmail } from "./ingest";
-import { openTokens, REDIRECT, sealTokens, type TokenBundle } from "./oauth";
+import { assertMailboxAllowed, openTokens, REDIRECT, sealTokens, type TokenBundle } from "./oauth";
 
 // Read-only access: the application never sends mail on its own.
 export const GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.readonly", "openid", "email"];
@@ -24,6 +24,7 @@ export async function gmailCompleteOAuth(code: string, actorId: string) {
   const api = gmailApi({ version: "v1", auth: client });
   const profile = await api.users.getProfile({ userId: "me" });
   const email = profile.data.emailAddress!.toLowerCase();
+  assertMailboxAllowed(email);
   const prev = await db.emailAccount.findUnique({ where: { provider_emailAddress: { provider: "GMAIL", emailAddress: email } } });
   const bundle: TokenBundle = {
     access_token: tokens.access_token!,

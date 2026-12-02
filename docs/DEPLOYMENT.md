@@ -38,6 +38,7 @@ npm run worker:email     # separate process: polls connected mailboxes every 5 m
 | `MAX_UPLOAD_MB` | no | default 25 |
 | `ANTHROPIC_API_KEY` | for AI | Claude API key. Without it, documents are stored and text-extracted but values must be entered manually (status *NOT CONFIGURED* is shown – nothing is faked) |
 | `AI_MODEL` | no | default `claude-opus-5-5` |
+| `ALLOWED_MAILBOXES` | recommended | Comma-separated company mailboxes that may be connected; any other account is refused at OAuth. Mail sent from these addresses (e.g. PLS's own purchase orders to suppliers) is treated as internal |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Gmail | Google OAuth client |
 | `GMAIL_PUBSUB_TOPIC` | no | Enables Gmail push notifications |
 | `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` | for Yahoo | Yahoo OAuth app |

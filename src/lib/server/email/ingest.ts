@@ -96,14 +96,26 @@ export async function ingestRawEmail(accountId: string, providerMessageId: strin
   return { messageId: msg.id, outcome: "NEW" };
 }
 
+/** PLS's own addresses: connected mailboxes plus ALLOWED_MAILBOXES. */
+async function ownAddresses() {
+  const accts = await db.emailAccount.findMany({ select: { emailAddress: true } });
+  const env = (process.env.ALLOWED_MAILBOXES ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return [...new Set([...accts.map((a) => a.emailAddress.toLowerCase()), ...env])];
+}
+
 async function classify(m: { subject: string | null; fromAddress: string; bodyText: string | null }, attachmentNames: string[]) {
-  const rules = classifyByRules(m.subject ?? "", m.bodyText ?? "", attachmentNames);
-  if (!aiConfigured()) return { classification: rules.classification, confidence: rules.confidence, reason: rules.reason + " (AI not configured)", references: rules.references };
+  const rules = classifyByRules({ subject: m.subject ?? "", body: m.bodyText ?? "", attachmentNames, fromAddress: m.fromAddress, ownAddresses: await ownAddresses() });
+  const base = { references: rules.references, followUp: rules.followUp };
+  // internal mail and follow-ups on existing documents are decided deterministically
+  if (rules.followUp || rules.reason.startsWith("Sent from a PLS mailbox") || rules.reason.startsWith("Internal")) {
+    return { ...base, classification: rules.classification, confidence: Math.max(rules.confidence, AUTO_CONFIDENCE), reason: rules.reason };
+  }
+  if (!aiConfigured()) return { ...base, classification: rules.classification, confidence: rules.confidence, reason: rules.reason + " (AI not configured)" };
   try {
     const r = await ai().classifyEmail({ subject: m.subject ?? "", from: m.fromAddress, body: m.bodyText ?? "", attachmentNames });
-    return { classification: r.data.classification, confidence: r.data.confidence, reason: `AI: ${r.data.reason}`, references: [...new Set([...r.data.referencedDocumentNumbers, ...rules.references])] };
+    return { ...base, classification: r.data.classification, confidence: r.data.confidence, reason: `AI: ${r.data.reason}`, references: [...new Set([...r.data.referencedDocumentNumbers, ...rules.references])] };
   } catch (e) {
-    return { classification: rules.classification, confidence: Math.min(rules.confidence, 0.6), reason: `${rules.reason} (AI failed: ${(e as Error).message.slice(0, 100)})`, references: rules.references };
+    return { ...base, classification: rules.classification, confidence: Math.min(rules.confidence, 0.6), reason: `${rules.reason} (AI failed: ${(e as Error).message.slice(0, 100)})` };
   }
 }
 
@@ -188,8 +200,15 @@ export async function processEmail(msgId: string) {
     data: { classification: c.classification as EmailClassification, classificationConfidence: c.confidence, classificationReason: c.reason.slice(0, 1000) },
   });
   const map = CLASS_TO_DOCTYPE[c.classification as keyof typeof CLASS_TO_DOCTYPE];
-  if (!map) {
-    await db.emailMessage.update({ where: { id: msgId }, data: { status: c.confidence >= AUTO_CONFIDENCE ? "IGNORED" : "AWAITING_REVIEW" } });
+  if (!map || c.followUp) {
+    // correspondence about an existing RFQ / order: link it to its transaction, never create documents from it
+    const match = c.classification === "OTHER_CORRESPONDENCE" && c.reason.includes("PLS mailbox") ? null : await matchTransaction(msgId, c.references);
+    if (match) {
+      await db.emailMessage.update({ where: { id: msgId }, data: { transactionId: match.id, status: "MATCHED" } });
+      await audit({ action: "email.correspondence_linked", entityType: "EmailMessage", entityId: msgId, details: { transactionId: match.id, how: match.how, reason: c.reason } });
+      return;
+    }
+    await db.emailMessage.update({ where: { id: msgId }, data: { status: c.followUp ? "UNMATCHED" : c.confidence >= AUTO_CONFIDENCE ? "IGNORED" : "AWAITING_REVIEW" } });
     return;
   }
   if (c.classification === "RFQ") await notifyRoles(["ADMIN", "SUPER_ADMIN", "EMPLOYEE"], { type: "RFQ_RECEIVED", title: `New RFQ: ${m.subject ?? m.fromAddress}`, body: `From ${m.fromAddress}`, link: `/email/inbox` });

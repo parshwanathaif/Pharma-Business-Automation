@@ -23,6 +23,16 @@ browser E2E) in this repository.
 | Notifications | All listed events, per-user preferences |
 | Audit trail | Logins, uploads, extraction, corrections, basis changes, reconciliation, resolutions, approvals, invalidations, downloads, admin changes |
 
+## Validated on real mailbox data (read-only, nothing stored in the repository)
+
+* The keyword classifier was run over 50 real recent threads. Initial issues found and fixed: "PO - <product> - <qty>"
+  mails were missed; procurement-portal notifications (validity changes, "quotation sent", negotiations), replies about
+  payment / dispatch / delivery and internal RFQ summary reports were taken as new RFQs/POs; a PO attached in a reply to
+  a "Quotation require" thread was missed. Anonymised regression cases are in `tests/classify-rules.test.ts`.
+* PLS also issues purchase orders to its own suppliers; mail sent from PLS mailboxes is now internal, never a customer PO.
+* The same customer PO is often addressed to both company mailboxes; cross-account Message-ID de-duplication processes it once.
+* A real 5-page customer PO PDF passes file validation and has a full text layer containing all commercial sections.
+
 ## Built but NOT yet verified against live services (credentials not available in development)
 
 | Item | What is needed |
@@ -41,4 +51,5 @@ The UI shows these integrations as *not configured* until credentials exist; not
 3. Two-factor authentication and IP-based login rate limiting.
 4. Legacy `.xls` / `.doc` parsing (currently rejected with a clear message: re-save as .xlsx/.docx).
 5. Quotation / Sales Order preparation templates and PDF generation inside the app (today they are uploaded or entered manually); sending remains a deliberate human action outside the system.
-6. Production monitoring (error tracking, uptime) and a restore drill of the backup procedure.
+6. Purchase side (PLS buying from suppliers: own RFQs, supplier quotations, PLS POs) is out of the current scope; mail of that kind is kept as internal correspondence.
+7. Production monitoring (error tracking, uptime) and a restore drill of the backup procedure.

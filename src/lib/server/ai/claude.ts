@@ -96,7 +96,10 @@ export class ClaudeProvider implements AiProvider {
     return this.run({
       system:
         `You classify incoming business emails for PARSHWANATH LIFE SCIENCE (pharma / chemical trader). We send quotations and sales orders; customers send RFQs/enquiries and purchase orders.\n${UNTRUSTED_NOTICE}\n` +
-        "Classify by what the email (and its attachment names) actually contains. Use OTHER_CORRESPONDENCE for anything that is not a commercial document. Lower confidence when unsure.",
+        "Classify by what the email (and its attachment names) actually contains. Use OTHER_CORRESPONDENCE for anything that is not a new commercial document. Lower confidence when unsure.\n" +
+        "Patterns seen in practice: customer POs are often titled 'PO - <product> - <qty>' with 'PFA PO copy'; enquiries arrive as 'Purchase inquiry', 'Quotation require - <product>', 'Request for best quotation', or a list of regular solvent / raw-material requirements. " +
+        "Procurement-portal notifications about an EXISTING RFQ (validity date changed, 'quotation sent to', negotiation) and replies about payment, invoices, dispatch, vehicle hand-over or delivery dates are OTHER_CORRESPONDENCE, not a new RFQ or PO. " +
+        "A reply that says the purchase order is attached is PURCHASE_ORDER even if the subject mentions a quotation. Marketing, newsletters, social-network and shareholder notices are OTHER_CORRESPONDENCE.",
       content: [{
         type: "text",
         text: `<email>\nFrom: ${input.from}\nSubject: ${input.subject}\nAttachments: ${input.attachmentNames.join(", ") || "none"}\n\n${input.body.slice(0, 30000)}\n</email>`,

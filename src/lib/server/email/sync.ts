@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "../db";
 import { audit } from "../audit";
+import { AppError } from "../errors";
 import { notifyRoles } from "../notify";
 import { gmailSync } from "./gmail";
 import { yahooSync } from "./yahoo";
@@ -8,8 +9,8 @@ import { providerConfigured } from "./oauth";
 
 export async function syncAccount(accountId: string) {
   const acct = await db.emailAccount.findUniqueOrThrow({ where: { id: accountId } });
-  if (!providerConfigured(acct.provider)) throw new Error(`${acct.provider} OAuth client is not configured on the server.`);
-  if (acct.status === "DISCONNECTED") throw new Error("Account is disconnected.");
+  if (!providerConfigured(acct.provider)) throw new AppError(`${acct.provider} OAuth client is not configured on the server.`);
+  if (acct.status === "DISCONNECTED") throw new AppError("Account is disconnected.");
   const started = new Date();
   try {
     const counts = acct.provider === "GMAIL" ? await gmailSync(accountId) : await yahooSync(accountId);

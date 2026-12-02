@@ -7,12 +7,13 @@ import { db } from "./db";
 import { randomToken, sha256 } from "./crypto";
 import { can, effectivePermissions, type Permission } from "./rbac";
 import { audit } from "./audit";
+import { AppError } from "./errors";
 
 export const SESSION_COOKIE = "pls_session";
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
 
-export class AuthError extends Error {
+export class AuthError extends AppError {
   constructor(message: string, public status = 403) {
     super(message);
   }

@@ -11,7 +11,10 @@ const nextConfig = {
   serverExternalPackages: ["pdfkit", "exceljs", "imapflow", "mailparser", "unpdf", "mammoth", "@prisma/client"],
   experimental: { serverActions: { bodySizeLimit: "30mb" } },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/((?!api/files/).*)", headers: securityHeaders },
+      { source: "/api/files/:path*", headers: securityHeaders.filter((h) => h.key !== "X-Frame-Options") },
+    ];
   },
 };
 export default nextConfig;

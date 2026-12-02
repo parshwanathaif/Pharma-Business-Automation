@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { audit } from "./audit";
+import { AppError } from "./errors";
 import { sha256 } from "./crypto";
 import { notifyUsers } from "./notify";
 import { currentVersionOfType } from "./transactions";
@@ -93,7 +94,7 @@ export async function verificationState(transactionId: string): Promise<Verifica
   return { slots: out, approvedCount, isFinal: approvedCount === 3 };
 }
 
-export class ApprovalError extends Error {}
+export class ApprovalError extends AppError {}
 
 /**
  * Record a verifier's own decision. The verifier position comes from the

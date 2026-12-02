@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma, type DocumentSource } from "@prisma/client";
 import { db } from "./db";
 import { audit } from "./audit";
+import { AppError } from "./errors";
 import { sha256 } from "./crypto";
 import { storage, storageKeyFor } from "./storage";
 import { sanitizeFileName, scanForMalware, validateFile, type FileKind } from "./files";
@@ -19,7 +20,7 @@ import type { ExtractedValueT } from "./ai/schema";
 export const LOW_CONFIDENCE = 0.8;
 type Tx = Prisma.TransactionClient | typeof db;
 
-export class DocumentError extends Error {}
+export class DocumentError extends AppError {}
 
 /** Mark reconciliation stale and invalidate approvals after any document change. */
 export async function onTransactionChanged(transactionId: string, reason: string, actorId: string | null, tx: Tx = db) {

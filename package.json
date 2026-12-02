@@ -13,7 +13,9 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx --conditions=react-server prisma/seed.ts",
-    "worker:email": "tsx --conditions=react-server scripts/email-worker.ts"
+    "worker:email": "tsx --conditions=react-server scripts/email-worker.ts",
+    "test:e2e": "node tests/e2e/smoke.cjs && node tests/e2e/verification-flow.cjs",
+    "backup": "bash scripts/backup.sh"
   },
   "prisma": {
     "seed": "tsx --conditions=react-server prisma/seed.ts"
@@ -50,5 +52,8 @@
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma, type ReconStage } from "@prisma/client";
 import { db } from "./db";
 import { audit } from "./audit";
+import { AppError } from "./errors";
 import { buildSnapshot } from "./snapshot";
 import { currentVersionOfType } from "./transactions";
 import { ENGINE_VERSION, isIssue, reconcile, summarise } from "../recon/engine";
@@ -142,11 +143,11 @@ export async function reconcileTransaction(transactionId: string, actorId: strin
 }
 
 export async function resolveDiscrepancy(params: { discrepancyId: string; status: "EXCEPTION_ACCEPTED" | "CONFIRMED_EQUIVALENT" | "OPEN"; note: string; actorId: string }) {
-  if (!params.note.trim()) throw new Error("A justification note is required.");
+  if (!params.note.trim()) throw new AppError("A justification note is required.");
   const d = await db.discrepancy.findUniqueOrThrow({ where: { id: params.discrepancyId }, include: { result: { include: { run: true } } } });
-  if (!d.result.run.isCurrent) throw new Error("This discrepancy belongs to an outdated reconciliation run.");
+  if (!d.result.run.isCurrent) throw new AppError("This discrepancy belongs to an outdated reconciliation run.");
   if (params.status === "CONFIRMED_EQUIVALENT" && !["SEMANTICALLY_EQUIVALENT", "NEEDS_HUMAN_REVIEW", "ADDITIONAL_CONDITION"].includes(d.result.status)) {
-    throw new Error("Only equivalence / review items can be confirmed as equivalent. Mismatches must be corrected or accepted as an exception.");
+    throw new AppError("Only equivalence / review items can be confirmed as equivalent. Mismatches must be corrected or accepted as an exception.");
   }
   await db.$transaction(async (tx) => {
     await tx.discrepancy.update({

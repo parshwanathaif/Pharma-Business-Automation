@@ -24,6 +24,13 @@ npm start                # set PORT if needed
 npm run worker:email     # separate process: polls connected mailboxes every 5 min
 ```
 
+### One-click option: Render
+
+`render.yaml` defines the database, the web service with a 10 GB persistent disk (`/var/data`) and a cron job
+calling `/api/cron/email-sync` every 5 minutes. Use the *Deploy to Render* button in the README, enter the
+secret values, then run `npm run db:seed` once from the service Shell. Set `APP_BASE_URL` to the service URL
+and use it for the Gmail / Yahoo redirect URIs.
+
 ## 2. Environment variables
 
 | Variable | Required | Purpose |

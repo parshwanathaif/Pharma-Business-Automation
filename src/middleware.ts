@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/api/cron/", "/api/email/gmail/push", "/_next", "/favicon"];
+const PUBLIC = ["/login", "/pls-logo.png", "/icon.png", "/api/cron/", "/api/email/gmail/push", "/_next", "/favicon"];
 
 /** Coarse gate only: the session itself is validated server-side on every request. */
 export function middleware(req: NextRequest) {

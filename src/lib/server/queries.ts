@@ -32,21 +32,36 @@ export function txnWhere(f: TxnFilters): Prisma.TransactionWhereInput {
 
 /** Open discrepancy counts per transaction (current runs only). */
 export async function openIssueCounts(transactionIds: string[]) {
-  if (!transactionIds.length) return new Map<string, { open: number; critical: number; stale: boolean }>();
+  if (!transactionIds.length) return new Map<string, { open: number; critical: number; stale: boolean; mismatch: number; review: number; additional: number }>();
   const rows = await db.discrepancy.findMany({
     where: { status: "OPEN", result: { run: { isCurrent: true, transactionId: { in: transactionIds } } } },
     select: { result: { select: { status: true, risk: true, run: { select: { transactionId: true } } } } },
   });
   const stale = await db.reconciliationRun.findMany({ where: { transactionId: { in: transactionIds }, isCurrent: true, staleReason: { not: null } }, select: { transactionId: true } });
-  const m = new Map<string, { open: number; critical: number; stale: boolean }>();
-  for (const id of transactionIds) m.set(id, { open: 0, critical: 0, stale: false });
+  const m = new Map<string, { open: number; critical: number; stale: boolean; mismatch: number; review: number; additional: number }>();
+  for (const id of transactionIds) m.set(id, { open: 0, critical: 0, stale: false, mismatch: 0, review: 0, additional: 0 });
   for (const r of rows) {
     const e = m.get(r.result.run.transactionId)!;
     e.open++;
     if (r.result.status === "CRITICAL_MISMATCH" || r.result.risk === "CRITICAL") e.critical++;
+    else if (r.result.status === "MISMATCH") e.mismatch++;
+    else if (r.result.status === "MISSING_INFORMATION" || r.result.status === "NEEDS_HUMAN_REVIEW") e.review++;
+    else e.additional++;
   }
   for (const s of stale) m.get(s.transactionId)!.stale = true;
   return m;
+}
+
+export type Tone = "red" | "orange" | "yellow" | "blue" | "green" | "none";
+
+/** Colour that summarises a transaction's reconciliation state (spec colour code). */
+export function txnTone(i: { open: number; critical: number; mismatch: number; review: number; additional: number } | undefined, reconciled: boolean): Tone {
+  if (!i) return "none";
+  if (i.critical) return "red";
+  if (i.mismatch) return "orange";
+  if (i.review) return "yellow";
+  if (i.additional) return "blue";
+  return reconciled ? "green" : "none";
 }
 
 export async function dashboardStats() {

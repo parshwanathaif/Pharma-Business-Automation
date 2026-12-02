@@ -10,6 +10,16 @@ authenticated verifiers before a transaction becomes **FINAL APPROVED**.
 > The reconciliation engine is the heart of the system: deterministic, unit-tested, exact by default,
 > and it never lets AI approve a mismatch.
 
+## Get your own live link (hosting)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/parshwanathaif/Pharma-Business-Automation)
+
+The button creates the database, the web app (with a private disk for documents) and the 5-minute email-sync
+job from [`render.yaml`](render.yaml). Fill in the requested values (see docs/DEPLOYMENT.md), then in the web
+service's **Shell** run `npm run db:seed` once. Your link will be `https://<service-name>.onrender.com`
+(a custom domain such as `app.yourcompany.com` can be added in Render). Note: the blueprint has not yet been
+run against a real Render account; report any error it shows and it can be adjusted.
+
 ## Quick start (local)
 
 Requirements: Node 20+, PostgreSQL 14+.

@@ -20,6 +20,13 @@ service's **Shell** run `npm run db:seed` once. Your link will be `https://<serv
 (a custom domain such as `app.yourcompany.com` can be added in Render). Note: the blueprint has not yet been
 run against a real Render account; report any error it shows and it can be adjusted.
 
+### Try it right now on GitHub (free)
+
+On the repository page click **Code → Codespaces → Create codespace on main**. After a few minutes the app opens
+in your browser with sample data; the sign-in details are printed in the terminal. Free personal accounts include
+60 hours a month. It is a test copy for looking around, not for real work (everything is deleted when you delete
+the codespace).
+
 ### Free option
 
 No budget for hosting? Follow **[docs/FREE-HOSTING.md](docs/FREE-HOSTING.md)**: one `docker compose up` on an

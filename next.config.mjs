@@ -9,7 +9,13 @@ const securityHeaders = [
 const nextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["pdfkit", "exceljs", "imapflow", "mailparser", "unpdf", "mammoth", "@prisma/client"],
-  experimental: { serverActions: { bodySizeLimit: "30mb" } },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "30mb",
+      // GitHub Codespaces serves the app from *.app.github.dev
+      ...(process.env.CODESPACES ? { allowedOrigins: ["*.app.github.dev"] } : {}),
+    },
+  },
   async headers() {
     return [
       { source: "/((?!api/files/).*)", headers: securityHeaders },

@@ -20,6 +20,13 @@ service's **Shell** run `npm run db:seed` once. Your link will be `https://<serv
 (a custom domain such as `app.yourcompany.com` can be added in Render). Note: the blueprint has not yet been
 run against a real Render account; report any error it shows and it can be adjusted.
 
+### Free option
+
+No budget for hosting? Follow **[docs/FREE-HOSTING.md](docs/FREE-HOSTING.md)**: one `docker compose up` on an
+Oracle Cloud *Always Free* server (or an always-on PC) gives you the database, private document storage, email
+checking and a free HTTPS link. Note that the Docker setup could not be run in the environment where it was written, so the first
+start on your server is its first real test.
+
 ## Quick start (local)
 
 Requirements: Node 20+, PostgreSQL 14+.

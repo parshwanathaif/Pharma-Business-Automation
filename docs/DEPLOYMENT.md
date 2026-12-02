@@ -2,6 +2,9 @@
 
 ## 1. Hosting choice
 
+Free option: see [FREE-HOSTING.md](FREE-HOSTING.md) (Docker on an always-free server or PC).
+
+
 The app is a standard Next.js server plus PostgreSQL. Two things drive the hosting choice:
 
 * **Document storage** – only the `local` storage driver exists today (private directory on disk,

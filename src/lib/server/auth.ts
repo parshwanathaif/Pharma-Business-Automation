@@ -71,7 +71,7 @@ export async function login(email: string, password: string): Promise<{ ok: true
   await audit({ actorId: user.id, action: "auth.login", entityType: "User", entityId: user.id, ip });
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: (process.env.APP_BASE_URL ?? "").startsWith("https://"),
     sameSite: "lax",
     path: "/",
     expires: expiresAt,

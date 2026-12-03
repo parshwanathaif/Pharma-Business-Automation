@@ -14,7 +14,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ provider: 
     if (!p) return NextResponse.json({ error: "Unknown provider" }, { status: 404 });
     if (!providerConfigured(p)) return NextResponse.redirect(new URL(`/email?error=${encodeURIComponent(p + " OAuth client not configured")}`, process.env.APP_BASE_URL));
     const state = randomToken(24);
-    (await cookies()).set(`oauth_state_${provider}`, state, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 600, path: "/api/email/oauth" });
+    (await cookies()).set(`oauth_state_${provider}`, state, { httpOnly: true, secure: (process.env.APP_BASE_URL ?? "").startsWith("https://"), sameSite: "lax", maxAge: 600, path: "/api/email/oauth" });
     return NextResponse.redirect(p === "GMAIL" ? gmailAuthUrl(state) : yahooAuthUrl(state));
   } catch (e) {
     if (e instanceof AuthError) return NextResponse.json({ error: e.message }, { status: e.status });

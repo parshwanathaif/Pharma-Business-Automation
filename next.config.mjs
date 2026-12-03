@@ -12,8 +12,6 @@ const nextConfig = {
   experimental: {
     serverActions: {
       bodySizeLimit: "30mb",
-      // GitHub Codespaces serves the app from *.app.github.dev
-      ...(process.env.CODESPACES ? { allowedOrigins: ["*.app.github.dev"] } : {}),
     },
   },
   async headers() {

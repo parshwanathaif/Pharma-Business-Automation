@@ -1,5 +1,7 @@
 # Free hosting guide
 
+<a id="backups"></a>
+
 Goal: a working public link at no cost, with the app exactly as built (database, private document storage,
 long AI reads, email checking every 5 minutes).
 
@@ -30,25 +32,22 @@ Result: a stable link such as `https://pls-yourname.duckdns.org`.
    ```bash
    git clone https://github.com/parshwanathaif/Pharma-Business-Automation.git && cd Pharma-Business-Automation
    cp deploy/.env.docker.example .env && nano .env     # fill in every line (see comments)
-   sudo docker compose --profile https up -d --build
-   sudo docker compose exec app npm run db:seed        # first time only: roles, document types, first admin
+   sudo docker compose --profile https up -d --build   # database set-up and first admin happen automatically
    ```
-5. Open `https://<your-name>.duckdns.org` and sign in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`
-   (you will be asked to change it).
+5. Open `https://<your-name>.duckdns.org` and sign in with the details in `local-data/LOGIN.txt`
+   (you will be asked to change the password).
 6. **Connect mail** (also free): follow DEPLOYMENT.md §4 (Gmail) and §5 (Yahoo), using
    `https://<your-name>.duckdns.org/api/email/oauth/gmail/callback` (and `/yahoo/`) as the redirect addresses.
 7. **Backups:** `sudo docker compose exec db pg_dump -U pls -Fc pls > pls-$(date +%F).dump`
-   and copy the file, plus the `documents` volume, somewhere else regularly (e.g. to Google Drive).
+   and copy the file, plus the `local-data` folder, somewhere else regularly (e.g. to Google Drive).
 
 Updating later: `git pull && sudo docker compose --profile https up -d --build`.
 
 ## Option B: an always-on office PC or laptop
 
-1. Install Docker Desktop. Clone the repository, `cp deploy/.env.docker.example .env`, fill it in
-   (`APP_BASE_URL=http://localhost:3000`), then `docker compose up -d --build` and
-   `docker compose exec app npm run db:seed`.
-2. Staff on the office network open `http://<pc-address>:3000` (change `127.0.0.1:3000:3000` to `3000:3000`
-   in `docker-compose.yml`).
+1. Follow "Run it on your computer" in the README (double-click `START-WINDOWS.bat`).
+2. Staff on the office network: put `APP_BIND=0.0.0.0` and `APP_BASE_URL=http://<pc-address>:3000` in `.env`,
+   start again, and open `http://<pc-address>:3000`.
 3. For a public link, a free Cloudflare quick tunnel works for demos:
    `cloudflared tunnel --url http://localhost:3000`. The link changes every restart, so it cannot be used as the
    Gmail / Yahoo redirect address. Connect the mailboxes while signed in at `http://localhost:3000` on that PC.

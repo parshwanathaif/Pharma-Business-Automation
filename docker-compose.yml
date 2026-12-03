@@ -1,14 +1,16 @@
-# Free self-hosting: database + web app + email worker (+ optional HTTPS with Caddy).
-#   docker compose up -d --build                       # app on http://localhost:3000
-#   docker compose --profile https up -d --build       # public HTTPS on https://$DOMAIN
-# First time only:  docker compose exec app npm run db:seed
+# PLS Smart Commercial Control
+#
+# On your computer (no settings needed):   double-click START-WINDOWS.bat   (or: docker compose up -d --build)
+#   -> http://localhost:3000 ; sign-in details in local-data/LOGIN.txt
+# On a server with HTTPS:                  see docs/FREE-HOSTING.md  (docker compose --profile https up -d --build)
+# Optional mailbox checking:               add --profile email
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: pls
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pls_local_only}
       POSTGRES_DB: pls
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -16,35 +18,39 @@ services:
       test: ["CMD-SHELL", "pg_isready -U pls -d pls"]
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 30
 
   app:
     build: .
+    image: pls-smart-commercial-control
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
-      DATABASE_URL: postgresql://pls:${POSTGRES_PASSWORD}@db:5432/pls?schema=public
-      STORAGE_LOCAL_DIR: /data/storage
+      DATABASE_URL: postgresql://pls:${POSTGRES_PASSWORD:-pls_local_only}@db:5432/pls?schema=public
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-true}
     volumes:
-      - documents:/data/storage
+      - ./local-data:/data
     ports:
-      - "127.0.0.1:3000:3000"
+      - "${APP_BIND:-127.0.0.1}:3000:3000"
 
   worker:
-    build: .
+    image: pls-smart-commercial-control
+    profiles: ["email"]
     restart: unless-stopped
     depends_on:
-      db: { condition: service_healthy }
-      app: { condition: service_started }
-    env_file: .env
+      app: { condition: service_healthy }
+    env_file:
+      - path: .env
+        required: false
     environment:
-      DATABASE_URL: postgresql://pls:${POSTGRES_PASSWORD}@db:5432/pls?schema=public
-      STORAGE_LOCAL_DIR: /data/storage
+      DATABASE_URL: postgresql://pls:${POSTGRES_PASSWORD:-pls_local_only}@db:5432/pls?schema=public
     volumes:
-      - documents:/data/storage
-    command: ["npm", "run", "worker:email"]
+      - ./local-data:/data
+    command: ["worker"]
 
   caddy:
     image: caddy:2-alpine
@@ -52,7 +58,7 @@ services:
     restart: unless-stopped
     depends_on: [app]
     environment:
-      DOMAIN: ${DOMAIN:?set DOMAIN in .env, e.g. pls-yourname.duckdns.org}
+      DOMAIN: ${DOMAIN:-}
     ports:
       - "80:80"
       - "443:443"
@@ -62,5 +68,4 @@ services:
 
 volumes:
   pgdata:
-  documents:
   caddy_data:

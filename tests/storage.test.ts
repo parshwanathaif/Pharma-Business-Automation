@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../src/lib/server/db";
 import { resetDb } from "./support/fixtures";
@@ -9,7 +10,8 @@ describe("document storage drivers", () => {
     process.env.STORAGE_DRIVER = driver;
     const { storage, storageKeyFor } = await import("../src/lib/server/storage");
     const data = Buffer.from("%PDF-1.4 test document " + driver + " " + "x".repeat(5000));
-    const key = storageKeyFor("ab" + driver.padEnd(62, "0"), "pdf");
+    // unique per run: the local test folder persists between runs
+    const key = storageKeyFor(randomBytes(32).toString("hex"), "pdf");
     expect(await storage().exists(key)).toBe(false);
     await storage().put(key, data);
     await storage().put(key, data); // idempotent

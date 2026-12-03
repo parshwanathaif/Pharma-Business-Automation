@@ -1,5 +1,6 @@
 import "server-only";
 import { decrypt, encrypt } from "../crypto";
+import { appBaseUrl } from "../site";
 
 export interface TokenBundle {
   access_token: string;
@@ -13,7 +14,7 @@ export const sealTokens = (t: TokenBundle) => encrypt(JSON.stringify(t));
 export const openTokens = (s: string): TokenBundle => JSON.parse(decrypt(s));
 
 export function baseUrl() {
-  return (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return appBaseUrl();
 }
 
 export function providerConfigured(p: "GMAIL" | "YAHOO") {

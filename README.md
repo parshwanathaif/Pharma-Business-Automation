@@ -10,6 +10,14 @@ authenticated verifiers before a transaction becomes **FINAL APPROVED**.
 > The reconciliation engine is the heart of the system: deterministic, unit-tested, exact by default,
 > and it never lets AI approve a mismatch.
 
+## Put it on the web (free) — recommended
+
+Follow **[docs/WEB-HOSTING.md](docs/WEB-HOSTING.md)**: sign in to Neon (database) and Render (web app) with your
+GitHub account, paste one connection string, choose your admin email and password, and the app is live at an
+`https://….onrender.com` address. Uploaded documents are stored inside the database, so no paid disk is needed.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/parshwanathaif/Pharma-Business-Automation)
+
 ## Run it on your computer (free, no setup)
 
 1. Install **Docker Desktop** once: https://www.docker.com/products/docker-desktop/ — open it and wait until it says
@@ -32,16 +40,6 @@ authenticated verifiers before a transaction becomes **FINAL APPROVED**.
   `APP_BASE_URL=http://<this-computer's-IP>:3000` to `.env` and start again; they open that address.
 - Email accounts are not connected (optional, see docs/DEPLOYMENT.md). Upload RFQs, quotations, POs and sales
   orders as PDF / Excel / Word files, or enter them manually.
-
-## Get your own live link (hosting)
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/parshwanathaif/Pharma-Business-Automation)
-
-The button creates the database, the web app (with a private disk for documents) and the 5-minute email-sync
-job from [`render.yaml`](render.yaml). Fill in the requested values (see docs/DEPLOYMENT.md), then in the web
-service's **Shell** run `npm run db:seed` once. Your link will be `https://<service-name>.onrender.com`
-(a custom domain such as `app.yourcompany.com` can be added in Render). Note: the blueprint has not yet been
-run against a real Render account; report any error it shows and it can be adjusted.
 
 ### Free option
 

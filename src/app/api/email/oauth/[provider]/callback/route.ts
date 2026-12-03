@@ -7,7 +7,7 @@ import { yahooCompleteOAuth } from "@/lib/server/email/yahoo";
 import { audit } from "@/lib/server/audit";
 
 export async function GET(req: Request, { params }: { params: Promise<{ provider: string }> }) {
-  const base = process.env.APP_BASE_URL ?? new URL(req.url).origin;
+  const base = process.env.APP_BASE_URL || process.env.RENDER_EXTERNAL_URL || new URL(req.url).origin;
   const back = (q: string) => NextResponse.redirect(new URL(`/email?${q}`, base));
   try {
     const u = await assertPermission("email.manage");

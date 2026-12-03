@@ -27,12 +27,11 @@ npm start                # set PORT if needed
 npm run worker:email     # separate process: polls connected mailboxes every 5 min
 ```
 
-### One-click option: Render
+### One-click option: Render (free) + Neon
 
-`render.yaml` defines the database, the web service with a 10 GB persistent disk (`/var/data`) and a cron job
-calling `/api/cron/email-sync` every 5 minutes. Use the *Deploy to Render* button in the README, enter the
-secret values, then run `npm run db:seed` once from the service Shell. Set `APP_BASE_URL` to the service URL
-and use it for the Gmail / Yahoo redirect URIs.
+See [WEB-HOSTING.md](WEB-HOSTING.md). `render.yaml` runs the app on Render's free plan with
+`STORAGE_DRIVER=database` (documents stored in PostgreSQL, no disk needed). Tables and the first administrator
+are created on every start if missing; the public address comes from Render (`RENDER_EXTERNAL_URL`).
 
 ## 2. Environment variables
 
@@ -44,7 +43,7 @@ and use it for the Gmail / Yahoo redirect URIs.
 | `SESSION_TTL_HOURS` | no | Session lifetime (default 12) |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | first run | Initial Super Administrator (forced password change in production) |
 | `SEED_SAMPLE_DATA` | no | `true` only for test environments |
-| `STORAGE_DRIVER`, `STORAGE_LOCAL_DIR` | no | `local`, `./storage` |
+| `STORAGE_DRIVER`, `STORAGE_LOCAL_DIR` | no | `local` (private folder, needs a persistent disk; `STORAGE_LOCAL_DIR`, default `./storage`) or `database` (inside PostgreSQL) |
 | `MAX_UPLOAD_MB` | no | default 25 |
 | `ANTHROPIC_API_KEY` | for AI | Claude API key. Without it, documents are stored and text-extracted but values must be entered manually (status *NOT CONFIGURED* is shown – nothing is faked) |
 | `AI_MODEL` | no | default `claude-opus-5-5` |

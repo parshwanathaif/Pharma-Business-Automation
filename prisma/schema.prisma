@@ -690,3 +690,12 @@ model Counter {
   key   String @id
   value Int
 }
+
+/// Document file contents kept in the database (STORAGE_DRIVER=database), for
+/// hosting without a persistent disk. Content-addressed: key contains the SHA-256.
+model StoredFile {
+  key       String   @id
+  data      Bytes
+  size      Int
+  createdAt DateTime @default(now())
+}

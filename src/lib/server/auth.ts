@@ -8,6 +8,7 @@ import { randomToken, sha256 } from "./crypto";
 import { can, effectivePermissions, type Permission } from "./rbac";
 import { audit } from "./audit";
 import { AppError } from "./errors";
+import { secureCookies } from "./site";
 
 export const SESSION_COOKIE = "pls_session";
 const MAX_FAILED = 5;
@@ -71,7 +72,7 @@ export async function login(email: string, password: string): Promise<{ ok: true
   await audit({ actorId: user.id, action: "auth.login", entityType: "User", entityId: user.id, ip });
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: (process.env.APP_BASE_URL ?? "").startsWith("https://"),
+    secure: secureCookies(),
     sameSite: "lax",
     path: "/",
     expires: expiresAt,

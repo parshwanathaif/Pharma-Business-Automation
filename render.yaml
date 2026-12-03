@@ -1,66 +1,36 @@
-# Render Blueprint: one-click hosting for PLS Smart Commercial Control.
-# Deploy: https://render.com/deploy?repo=https://github.com/parshwanathaif/Pharma-Business-Automation
-# Creates: PostgreSQL database, web service with a persistent disk for private documents,
-# and a cron job that triggers email sync every 5 minutes.
-# After the first deploy, open the web service's Shell and run:  npm run db:seed
-databases:
-  - name: pls-db
-    databaseName: pls
-    user: pls
-
+# Render Blueprint - free web hosting for PLS Smart Commercial Control.
+#
+# One click:  https://render.com/deploy?repo=https://github.com/parshwanathaif/Pharma-Business-Automation
+# You will be asked for:
+#   DATABASE_URL         - a free PostgreSQL connection string (e.g. from Neon: see docs/WEB-HOSTING.md)
+#   SEED_ADMIN_EMAIL     - your administrator sign-in email
+#   SEED_ADMIN_PASSWORD  - your administrator password (10+ characters, upper/lower case and a digit)
+# Everything else is automatic: database tables, first administrator, encryption keys, HTTPS address.
+# Documents are stored inside the database (no paid disk needed).
 services:
   - type: web
     name: pls-smart-commercial-control
     runtime: node
-    plan: starter            # a paid plan is required for the persistent disk
+    plan: free
     buildCommand: npm ci && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && npm start
+    startCommand: npx prisma migrate deploy && npm run db:seed && npm start
     healthCheckPath: /login
-    disk:
-      name: pls-documents
-      mountPath: /var/data
-      sizeGB: 10
     envVars:
       - key: NODE_VERSION
         value: "22"
       - key: DATABASE_URL
-        fromDatabase: { name: pls-db, property: connectionString }
-      - key: STORAGE_DRIVER
-        value: local
-      - key: STORAGE_LOCAL_DIR
-        value: /var/data/storage
-      - key: CRON_SECRET
-        generateValue: true
-      # Values you enter in the Render dashboard (never commit them):
-      - key: APP_BASE_URL          # e.g. https://pls-smart-commercial-control.onrender.com
-        sync: false
-      - key: APP_ENCRYPTION_KEY    # node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
         sync: false
       - key: SEED_ADMIN_EMAIL
         sync: false
       - key: SEED_ADMIN_PASSWORD
         sync: false
-      - key: ALLOWED_MAILBOXES
-        sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false
-      - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_CLIENT_SECRET
-        sync: false
-      - key: YAHOO_CLIENT_ID
-        sync: false
-      - key: YAHOO_CLIENT_SECRET
-        sync: false
-
-  - type: cron
-    name: pls-email-sync
-    runtime: node
-    schedule: "*/5 * * * *"
-    buildCommand: "true"
-    startCommand: 'curl -fsS -H "Authorization: Bearer $CRON_SECRET" "$APP_BASE_URL/api/cron/email-sync"'
-    envVars:
+      - key: SEED_SAMPLE_DATA
+        value: "false"
+      - key: STORAGE_DRIVER
+        value: database
+      - key: APP_ENCRYPTION_KEY
+        generateValue: true
       - key: CRON_SECRET
-        fromService: { type: web, name: pls-smart-commercial-control, envVarKey: CRON_SECRET }
-      - key: APP_BASE_URL
-        fromService: { type: web, name: pls-smart-commercial-control, envVarKey: APP_BASE_URL }
+        generateValue: true
+      - key: MAX_UPLOAD_MB
+        value: "15"

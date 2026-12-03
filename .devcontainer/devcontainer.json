@@ -3,9 +3,22 @@
   "dockerComposeFile": "docker-compose.yml",
   "service": "app",
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
-  "forwardPorts": [3000],
-  "portsAttributes": { "3000": { "label": "PLS web app", "onAutoForward": "openBrowser" } },
-  "postCreateCommand": "bash .devcontainer/setup.sh",
-  "postStartCommand": "nohup npm run dev > /tmp/pls-dev.log 2>&1 &",
-  "customizations": { "vscode": { "extensions": ["Prisma.prisma"] } }
+  "forwardPorts": [
+    3000
+  ],
+  "portsAttributes": {
+    "3000": {
+      "label": "PLS web app",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/start.sh",
+  "postStartCommand": "bash .devcontainer/start.sh >/tmp/pls-start.log 2>&1 &",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "Prisma.prisma"
+      ]
+    }
+  }
 }

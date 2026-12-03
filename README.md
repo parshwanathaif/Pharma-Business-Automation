@@ -23,7 +23,7 @@ run against a real Render account; report any error it shows and it can be adjus
 ### Try it right now on GitHub (free)
 
 On the repository page click **Code → Codespaces → Create codespace on main**. After a few minutes the app opens
-in your browser with sample data; the sign-in details are printed in the terminal. Free personal accounts include
+in your browser with sample data. If it does not, type `npm run codespace` in the terminal: it sets everything up, starts the app and prints the sign-in details (also saved in the file `LOGIN.txt`). Free personal accounts include
 60 hours a month. It is a test copy for looking around, not for real work (everything is deleted when you delete
 the codespace).
 

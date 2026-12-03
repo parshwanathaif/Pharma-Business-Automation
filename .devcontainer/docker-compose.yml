@@ -3,7 +3,7 @@ services:
     image: mcr.microsoft.com/devcontainers/javascript-node:22-bookworm
     command: sleep infinity
     volumes:
-      - ..:/workspaces/${localWorkspaceFolderBasename}:cached
+      - ..:/workspaces:cached
     depends_on: [db]
     environment:
       DATABASE_URL: postgresql://pls:pls@db:5432/pls?schema=public

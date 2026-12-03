@@ -6,6 +6,10 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 PORT="${PORT:-3000}"
 
+# only one copy at a time (a second run waits for the first instead of colliding with it)
+exec 9>/tmp/pls-start.lock
+flock -w 900 9 || { echo "Another setup is still running"; exit 1; }
+
 step() { echo; echo "==> $*"; }
 
 [ -d node_modules ] && [ -x node_modules/.bin/next ] || { step "Installing packages (a few minutes the first time)"; npm ci || exit 1; }
@@ -42,7 +46,7 @@ if curl -fsS "http://localhost:$PORT/login" >/dev/null 2>&1; then
   step "App is already running"
 else
   step "Starting the app"
-  nohup npm run dev -- -p "$PORT" >/tmp/pls-dev.log 2>&1 &
+  nohup npm run dev -- -p "$PORT" >/tmp/pls-dev.log 2>&1 9>&- &
   for i in $(seq 1 90); do
     curl -fsS "http://localhost:$PORT/login" >/dev/null 2>&1 && break
     [ "$i" = 90 ] && { tail -30 /tmp/pls-dev.log; echo "App did not start"; exit 1; }

@@ -12,7 +12,7 @@
       "onAutoForward": "openBrowser"
     }
   },
-  "postCreateCommand": "bash .devcontainer/start.sh",
+  "postCreateCommand": "bash .devcontainer/start.sh || echo \"Setup incomplete - run: npm run codespace\"",
   "postStartCommand": "bash .devcontainer/start.sh >/tmp/pls-start.log 2>&1 &",
   "customizations": {
     "vscode": {
